@@ -85,6 +85,7 @@
     <Compile Include="BL\Admin.cs" />
     <Compile Include="BL\Customer.cs" />
     <Compile Include="BL\MUser.cs" />
+    <Compile Include="BL\PasswordHasher.cs" />
     <Compile Include="CitySearch.cs">
       <SubType>UserControl</SubType>
     </Compile>

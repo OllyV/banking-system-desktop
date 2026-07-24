@@ -28,7 +28,10 @@ namespace BMS_WinForm.DL
         {
             foreach (Admin A in customersList)
             {
-                if(user.UserName==A.UserName && user.Password==A.Password)
+                // Authentication already happened in MUserDL.checkuser; match on username only.
+                // (The two data files store independently-salted hashes, so a hash-equality
+                // check here would wrongly fail.)
+                if (user.UserName == A.UserName)
                 {
                     current = A;
                 }
@@ -111,7 +114,8 @@ namespace BMS_WinForm.DL
         {
             for (int i = 0; i < customersList.Count; i++)
             {
-                if(customersList[i].Name==A.Name && customersList[i].UserName == A.UserName && customersList[i].Password == A.Password)
+                // Username is the stable identity key (password is now a hash).
+                if (customersList[i].UserName == A.UserName)
                 {
                     customersList.RemoveAt(i);
                 }
@@ -121,7 +125,9 @@ namespace BMS_WinForm.DL
         {
             foreach (var A in customersList)
             {
-                if (A.Name == previous.Name && A.UserName == previous.UserName && A.Password == previous.Password)
+                // Identify by username; update.Password already carries the value to store
+                // (an existing hash to keep, or a freshly-computed hash).
+                if (A.UserName == previous.UserName)
                 {
                     A.Name = update.Name;
                     A.UserName = update.UserName;

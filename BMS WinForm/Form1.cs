@@ -21,6 +21,8 @@ namespace BMS_WinForm
             MUserDL.UsersList.Clear();
             AdminDL.read_data("customers.txt");
             MUserDL.read_data("Users.txt");
+            // Upgrade any legacy plaintext passwords to salted PBKDF2 hashes (idempotent).
+            MUserDL.UpgradePlaintextPasswords();
             InitializeComponent();
            
         }
