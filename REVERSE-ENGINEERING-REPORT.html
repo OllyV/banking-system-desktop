@@ -1,0 +1,777 @@
+<title>Reverse-Engineering Report — Banking System</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-2: #eef1f5;
+    --ink: #1b2432;
+    --ink-soft: #43506180;
+    --body: #33404f;
+    --muted: #6b7686;
+    --border: #dce1e8;
+    --border-strong: #c7cfd9;
+    --accent: #a4611f;
+    --accent-soft: rgba(164, 97, 31, .10);
+    --simple: #2f8f6f;
+    --medium: #a9781f;
+    --complex: #b1495f;
+    --critical: #c0392b;
+    --code-bg: #1b2230;
+    --code-ink: #e7ebf3;
+    --code-border: #2b3444;
+    --diagram-bg: #ffffff;
+    --diagram-border: #d5dbe3;
+    --serif: Georgia, "Iowan Old Style", "Times New Roman", ui-serif, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11151c;
+      --surface: #191e27;
+      --surface-2: #212734;
+      --ink: #e8ecf2;
+      --body: #c3ccd8;
+      --muted: #8291a2;
+      --border: #2a313d;
+      --border-strong: #39424f;
+      --accent: #dc9d5f;
+      --accent-soft: rgba(220, 157, 95, .14);
+      --simple: #4bbd93;
+      --medium: #d6a648;
+      --complex: #dd7189;
+      --critical: #e26a5c;
+      --code-bg: #0d1118;
+      --code-ink: #e7ebf3;
+      --code-border: #232c3a;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #f6f7f9; --surface: #ffffff; --surface-2: #eef1f5;
+    --ink: #1b2432; --body: #33404f; --muted: #6b7686;
+    --border: #dce1e8; --border-strong: #c7cfd9;
+    --accent: #a4611f; --accent-soft: rgba(164, 97, 31, .10);
+    --simple: #2f8f6f; --medium: #a9781f; --complex: #b1495f; --critical: #c0392b;
+    --code-bg: #1b2230; --code-ink: #e7ebf3; --code-border: #2b3444;
+  }
+  :root[data-theme="dark"] {
+    --bg: #11151c; --surface: #191e27; --surface-2: #212734;
+    --ink: #e8ecf2; --body: #c3ccd8; --muted: #8291a2;
+    --border: #2a313d; --border-strong: #39424f;
+    --accent: #dc9d5f; --accent-soft: rgba(220, 157, 95, .14);
+    --simple: #4bbd93; --medium: #d6a648; --complex: #dd7189; --critical: #e26a5c;
+    --code-bg: #0d1118; --code-ink: #e7ebf3; --code-border: #232c3a;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--body);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.65;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 24px 96px; }
+
+  /* ---- Header band ---- */
+  header.doc {
+    border-bottom: 1px solid var(--border);
+    background:
+      linear-gradient(var(--surface), var(--surface)) padding-box,
+      var(--bg);
+    margin-bottom: 40px;
+  }
+  header.doc .wrap { padding-top: 48px; padding-bottom: 36px; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: .72rem;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 14px;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(1.9rem, 4vw, 2.6rem);
+    line-height: 1.12;
+    letter-spacing: -.01em;
+    color: var(--ink);
+    margin: 0 0 12px;
+    text-wrap: balance;
+  }
+  .subject {
+    font-size: 1.05rem;
+    color: var(--muted);
+    margin: 0 0 22px;
+    max-width: 60ch;
+  }
+  .subject code { font-family: var(--mono); font-size: .9em; color: var(--body); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-family: var(--mono);
+    font-size: .74rem;
+    letter-spacing: .02em;
+    color: var(--ink);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 11px;
+  }
+  .chip.warn { color: var(--critical); border-color: color-mix(in srgb, var(--critical) 35%, var(--border)); }
+
+  /* ---- TOC ---- */
+  nav.toc {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 22px;
+    margin: 0 0 48px;
+  }
+  nav.toc p {
+    font-family: var(--mono); font-size: .72rem; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--muted); margin: 0 0 10px;
+  }
+  nav.toc ol { margin: 0; padding: 0; list-style: none; counter-reset: toc;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 24px; }
+  nav.toc li { counter-increment: toc; }
+  nav.toc a { color: var(--body); text-decoration: none; display: flex; gap: 10px; padding: 4px 0; border-radius: 6px; }
+  nav.toc a::before {
+    content: counter(toc, decimal-leading-zero);
+    font-family: var(--mono); font-size: .8rem; color: var(--accent); font-weight: 600;
+  }
+  nav.toc a:hover { color: var(--accent); }
+
+  /* ---- Sections ---- */
+  section { margin-bottom: 56px; scroll-margin-top: 24px; }
+  h2 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: 1.6rem;
+    color: var(--ink);
+    letter-spacing: -.01em;
+    margin: 0 0 6px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--accent);
+    display: inline-block;
+  }
+  .sec-head { margin-bottom: 26px; }
+  .sec-head .kicker {
+    font-family: var(--mono); font-size: .72rem; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 8px;
+  }
+  h3 {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 1.16rem;
+    color: var(--ink);
+    margin: 34px 0 12px;
+  }
+  h4 { font-size: 1rem; color: var(--ink); margin: 22px 0 10px; }
+  p { margin: 0 0 16px; }
+  a { color: var(--accent); }
+  strong { color: var(--ink); font-weight: 650; }
+  em { color: var(--body); }
+  .lead { font-size: 1.08rem; color: var(--body); }
+
+  /* ---- Tables ---- */
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; margin: 0 0 22px; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+  th, td { text-align: left; padding: 11px 15px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  thead th {
+    font-family: var(--mono); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--border-strong);
+    white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr { background: var(--surface); }
+  tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
+  td code, th code, p code, li code { font-family: var(--mono); font-size: .84em;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; color: var(--ink); }
+  td.id { font-family: var(--mono); font-weight: 700; color: var(--accent); white-space: nowrap; }
+
+  /* ---- Diagram cards ---- */
+  .diagram {
+    background: var(--diagram-bg);
+    border: 1px solid var(--diagram-border);
+    border-radius: 12px;
+    padding: 20px;
+    margin: 0 0 12px;
+    overflow-x: auto;
+  }
+  .diagram pre.mermaid { margin: 0; display: flex; justify-content: center; min-width: 0; background: transparent; }
+  figcaption {
+    font-family: var(--mono); font-size: .74rem; letter-spacing: .04em;
+    color: var(--muted); margin: 0 0 26px; text-align: center;
+  }
+  figure { margin: 0 0 26px; }
+
+  /* ---- Code ---- */
+  pre.code {
+    background: var(--code-bg);
+    color: var(--code-ink);
+    border: 1px solid var(--code-border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: .84rem;
+    line-height: 1.55;
+    margin: 0 0 18px;
+    tab-size: 4;
+  }
+  pre.code .cmt { color: #8b98ad; font-style: italic; }
+
+  /* ---- Callout ---- */
+  .callout {
+    background: var(--accent-soft);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+    border-left: 4px solid var(--accent);
+    border-radius: 0 10px 10px 0;
+    padding: 16px 20px;
+    margin: 24px 0;
+  }
+  .callout p:last-child { margin: 0; }
+
+  /* ---- Severity tiers ---- */
+  .tier-head { display: flex; align-items: center; gap: 12px; margin: 34px 0 6px; }
+  .sev-pill {
+    font-family: var(--mono); font-size: .74rem; font-weight: 600; letter-spacing: .08em;
+    text-transform: uppercase; padding: 4px 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 7px;
+  }
+  .sev-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .sev-simple  { color: var(--simple);  background: color-mix(in srgb, var(--simple) 14%, transparent); }
+  .sev-medium  { color: var(--medium);  background: color-mix(in srgb, var(--medium) 15%, transparent); }
+  .sev-complex { color: var(--complex); background: color-mix(in srgb, var(--complex) 14%, transparent); }
+  .tier-note { font-size: .9rem; color: var(--muted); margin: 0 0 14px; }
+
+  /* ---- Critical smell cards ---- */
+  .smell {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--critical);
+    border-radius: 0 12px 12px 0;
+    padding: 22px 24px;
+    margin: 0 0 22px;
+  }
+  .smell-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 4px; }
+  .smell-num {
+    flex: none;
+    font-family: var(--mono); font-weight: 700; font-size: .95rem;
+    color: #fff; background: var(--critical);
+    width: 30px; height: 30px; border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    align-self: center;
+  }
+  .smell-head h3 { margin: 0; font-size: 1.12rem; }
+  .whereline { font-family: var(--mono); font-size: .8rem; color: var(--muted); margin: 0 0 14px; }
+  .whereline code { background: transparent; border: none; padding: 0; color: var(--accent); }
+  .fixlabel {
+    font-family: var(--mono); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--simple); margin: 16px 0 8px; font-weight: 600;
+  }
+  .smelllabel {
+    font-family: var(--mono); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--critical); margin: 4px 0 8px; font-weight: 600;
+  }
+
+  /* ---- Catalog list ---- */
+  .catalog { columns: 2; column-gap: 32px; font-size: .92rem; margin: 0 0 8px; padding: 0; list-style: none; }
+  .catalog li { break-inside: avoid; padding: 5px 0 5px 20px; position: relative; color: var(--body); }
+  .catalog li::before { content: "▪"; color: var(--accent); position: absolute; left: 0; }
+  @media (max-width: 620px) { .catalog { columns: 1; } }
+
+  hr.rule { border: none; border-top: 1px solid var(--border); margin: 34px 0; }
+
+  a:focus-visible, nav.toc a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+
+<header class="doc">
+  <div class="wrap">
+    <p class="eyebrow">Reverse-Engineering Report</p>
+    <h1>Banking Management System — recovered design &amp; quality audit</h1>
+    <p class="subject">Static analysis of <code>banking-system-desktop</code> — a C# WinForms desktop app persisting to flat text files. The app was never built or executed; every finding is read from source.</p>
+    <div class="chips">
+      <span class="chip">WinForms · .NET 4.7.2</span>
+      <span class="chip">Dep: MaterialSkin 2.2.3.1</span>
+      <span class="chip">~30 forms · 3-layer</span>
+      <span class="chip warn">Static analysis only</span>
+      <span class="chip">2026-07-23</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <nav class="toc" aria-label="Contents">
+    <p>Contents</p>
+    <ol>
+      <li><a href="#process">The process</a></li>
+      <li><a href="#results">System &amp; architecture</a></li>
+      <li><a href="#missing">Missing features</a></li>
+      <li><a href="#smells">Critical code smells</a></li>
+      <li><a href="#summary">Summary</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. PROCESS ============ -->
+  <section id="process">
+    <div class="sec-head">
+      <span class="kicker">Section 01</span>
+      <h2>What reverse engineering meant here</h2>
+    </div>
+    <p class="lead">Reverse engineering = recovering the <strong>intended design and behaviour</strong> of a system from source alone, with no documentation to lean on. I applied a multi-lens static-analysis methodology — the same lenses used by the StackShift <code>reverse-engineer</code> skill (backend, frontend, infrastructure, testing, business context, decision archaeology) — adapted to a single desktop app.</p>
+
+    <h3>Process</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Step</th><th>Action</th><th>Tooling</th></tr></thead>
+        <tbody>
+          <tr><td class="id">0</td><td><strong>Safety triage.</strong> Treated the repo as untrusted — scanned for build hooks, committed binaries, network/exec calls, encoded payloads, prompt-injection text.</td><td><code>grep</code>, file-tree</td></tr>
+          <tr><td class="id">1</td><td><strong>Structure mapping.</strong> Enumerated every tracked file; classified into layers (UI / BL / DL / data / assets).</td><td><code>git ls-files</code></td></tr>
+          <tr><td class="id">2</td><td><strong>Entry-point trace.</strong> Located <code>Main()</code> → first form; followed control flow launch → login → role branch.</td><td><code>Program.cs</code>, <code>Form1.cs</code></td></tr>
+          <tr><td class="id">3</td><td><strong>Layer extraction.</strong> Read the Business Layer (model classes) and Data Layer (persistence + logic) in full.</td><td><code>BL/*.cs</code>, <code>DL/*.cs</code></td></tr>
+          <tr><td class="id">4</td><td><strong>Feature inventory.</strong> Derived the feature set from form names + DL methods + on-disk data files.</td><td>form catalog, <code>*.txt</code></td></tr>
+          <tr><td class="id">5</td><td><strong>Data-model recovery.</strong> Reconstructed entities &amp; their persisted schema from the CSV read/write code.</td><td><code>read_data</code> / <code>store*</code></td></tr>
+          <tr><td class="id">6</td><td><strong>Quality &amp; gap analysis.</strong> Compared recovered design against best practice for banking/CRUD desktop apps → missing features + code smells.</td><td>manual review</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout">
+      <p><strong>Why not the skill's default output?</strong> The <code>reverse-engineer</code> skill is Step 2 of a StackShift migration pipeline that needs a prior <code>.stackshift-state.json</code> and emits 11 files aimed at re-implementation. I reused its <em>analysis lenses</em> but produced the deliverable you asked for: one report with diagrams, a categorized feature gap, and the five most critical smells with fixes.</p>
+    </div>
+
+    <h3>Scope &amp; confidence</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Level</th><th>Applies to</th></tr></thead>
+        <tbody>
+          <tr><td><strong>High confidence</strong></td><td>Architecture, data model, control flow, persistence format, security posture — read directly from source.</td></tr>
+          <tr><td><strong>Inferred</strong></td><td>Intent behind ambiguous names; "planned but unfinished" features (empty method bodies, commented-out code).</td></tr>
+          <tr><td><strong>Not done</strong></td><td>Dynamic analysis (never executed); pixel-level UI audit (<code>.Designer.cs</code> skimmed only).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 2. RESULTS ============ -->
+  <section id="results">
+    <div class="sec-head">
+      <span class="kicker">Section 02</span>
+      <h2>Results — what the system is</h2>
+    </div>
+    <p class="lead">A <strong>single-user desktop banking simulator</strong> used as an OOP teaching project. One person runs the <code>.exe</code>; there is no server, no concurrency, no real database. An <strong>Admin</strong> manages customer accounts; a <strong>Customer</strong> performs money operations on their own account. State lives in <strong>flat CSV-style <code>.txt</code> files</strong> next to the executable.</p>
+
+    <h3>Technology facts</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Aspect</th><th>Finding</th></tr></thead>
+        <tbody>
+          <tr><td>Language / UI</td><td>C# / WinForms</td></tr>
+          <tr><td>Target framework</td><td>.NET Framework 4.7.2</td></tr>
+          <tr><td>Third-party dep</td><td><code>MaterialSkin 2.2.3.1</code> (UI theming) — the only external dependency</td></tr>
+          <tr><td>Persistence</td><td>Plain-text CSV files: <code>customers.txt</code>, <code>Users.txt</code>, <code>depositHistory.txt</code>, <code>withDrawHistory.txt</code>, <code>transactHistory.txt</code>, <code>sendMoneyPath.txt</code>, <code>feedBacks.txt</code></td></tr>
+          <tr><td>Database</td><td>None</td></tr>
+          <tr><td>Network</td><td>None (only <code>Process.Start</code> opens the author's GitHub URL)</td></tr>
+          <tr><td>Tests</td><td>None</td></tr>
+          <tr><td>CI/CD · IaC</td><td>None</td></tr>
+          <tr><td>Entry point</td><td><code>Program.cs</code> → <code>LogIn</code> form (defined in <code>Form1.cs</code>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Architecture</h3>
+    <p>The author deliberately mimics a classic 3-tier layering — but business rules actually live in the <strong>static</strong> Data Layer, so it is closer to procedural code wearing a layered costume.</p>
+    <figure>
+      <div class="diagram">
+        <pre class="mermaid">
+flowchart TD
+    subgraph UI["UI Layer — ~30 WinForms"]
+        LOGIN["LogIn (Form1)"]
+        ADMIN["AdminWindow + Add / Edit / View / Search"]
+        CUST["CustomerWindowPAge + Deposit / Withdraw / Transact / History / Feedback"]
+    end
+    subgraph BL["Business Layer — anemic model classes"]
+        MUSER["MUser (userName, password)"]
+        ADM["Admin = ACCOUNT record"]
+        CUST_M["Customer = TRANSACTION record"]
+    end
+    subgraph DL["Data Layer — static classes (logic lives here)"]
+        MUSERDL["MUserDL — auth, users list"]
+        ADMINDL["AdminDL — accounts list, balance sum"]
+        CUSTDL["CustomerDL — transaction lists + calc"]
+    end
+    subgraph FS["Persistence — flat text files"]
+        F1[("Users.txt")]
+        F2[("customers.txt")]
+        F3[("*History.txt / feedBacks.txt")]
+    end
+    LOGIN --> MUSERDL
+    ADMIN --> ADMINDL
+    ADMIN --> MUSERDL
+    CUST --> CUSTDL
+    CUST --> ADMINDL
+    MUSERDL --> MUSER
+    ADMINDL --> ADM
+    CUSTDL --> CUST_M
+    MUSERDL --- F1
+    ADMINDL --- F2
+    CUSTDL --- F3
+        </pre>
+      </div>
+      <figcaption>Fig. 1 — Layer map. Dashed-free lines to files denote read + write.</figcaption>
+    </figure>
+
+    <h3>Data model (recovered from the CSV read/write code)</h3>
+    <p>Note the misleading names: <strong><code>Admin</code> is actually the account/customer record</strong>, and <strong><code>Customer</code> is actually a transaction record</strong>.</p>
+    <figure>
+      <div class="diagram">
+        <pre class="mermaid">
+erDiagram
+    MUSER ||--|| ACCOUNT : "authenticates as"
+    ACCOUNT ||--o{ DEPOSIT : has
+    ACCOUNT ||--o{ WITHDRAWAL : has
+    ACCOUNT ||--o{ TRANSFER : sends
+    ACCOUNT ||--o{ FEEDBACK : writes
+    MUSER {
+        string userName
+        string password "plaintext"
+    }
+    ACCOUNT {
+        string name
+        string userName
+        string password "plaintext"
+        string accountType
+        string city
+        string phoneNumber
+        double accountNumber
+        double initialDeposit
+        double totalMoney
+    }
+    DEPOSIT { string userName double amount string date }
+    WITHDRAWAL { string userName double amount string date }
+    TRANSFER { double fromAccountNumber double toAccountNumber string purpose double amount string date }
+    FEEDBACK { string userName string text }
+        </pre>
+      </div>
+      <figcaption>Fig. 2 — Recovered entities. Class names in code are misleading (see note above).</figcaption>
+    </figure>
+
+    <h3>Key runtime flows</h3>
+    <figure>
+      <div class="diagram">
+        <pre class="mermaid">
+flowchart TD
+    A["App start"] --> B["Clear in-memory lists<br/>read customers.txt + Users.txt"]
+    B --> C["User enters username / password"]
+    C --> D{"checkuser()"}
+    D -->|"Admin/admin + 1234 (hardcoded backdoor)"| E["Admin session"]
+    D -->|"match in UsersList"| F["Customer session"]
+    D -->|"no match"| G["MessageBox: Invalid User"]
+    E --> H["AdminWindow"]
+    F --> I["setCurrent() + CustomerWindowPAge"]
+        </pre>
+      </div>
+      <figcaption>Fig. 3 — Login &amp; role branch (Form1.cs:60, MUserDL.cs:29).</figcaption>
+    </figure>
+
+    <figure>
+      <div class="diagram">
+        <pre class="mermaid">
+sequenceDiagram
+    participant U as Customer
+    participant UI as DepositMoneyCus form
+    participant DL as CustomerDL
+    participant FS as depositHistory.txt
+    U->>UI: enter amount, click Deposit
+    UI->>DL: storeDepositHistory(path, Customer)
+    DL->>FS: append "user,amount,date"
+    Note over DL,FS: balance is NOT updated on disk here
+    U->>UI: open Balance view
+    UI->>DL: readDepositHistory() + calculateDepositMoney()
+    DL->>DL: re-sum history, mutate Current.TotalMoney
+    DL-->>UI: computed balance
+        </pre>
+      </div>
+      <figcaption>Fig. 4 — A deposit, end to end. Balance is derived on read, not stored — the root of smell #4.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="diagram">
+        <pre class="mermaid">
+flowchart LR
+    subgraph Admin
+        a1["Login"]
+        a2["Add customer / user"]
+        a3["Edit customer"]
+        a4["Delete customer"]
+        a5["View customers"]
+        a6["Search: name / city / phone / account / username"]
+        a7["View total money in bank"]
+        a8["Read feedback"]
+    end
+    subgraph Customer
+        c1["Login"]
+        c2["Deposit"]
+        c3["Withdraw"]
+        c4["Transfer / send money"]
+        c5["View balance"]
+        c6["Histories: deposit / withdraw / transact / received"]
+        c7["Give feedback"]
+    end
+        </pre>
+      </div>
+      <figcaption>Fig. 5 — Feature inventory (what exists today).</figcaption>
+    </figure>
+  </section>
+
+  <!-- ============ 3. MISSING FEATURES ============ -->
+  <section id="missing">
+    <div class="sec-head">
+      <span class="kicker">Section 03</span>
+      <h2>Missing features</h2>
+    </div>
+    <p class="lead">Categorized by <strong>implementation effort &amp; risk given this codebase</strong>, benchmarked against best practice for banking / account systems. Category ≠ importance — several "simple" items are nonetheless essential.</p>
+
+    <div class="tier-head"><span class="sev-pill sev-simple">Simple</span></div>
+    <p class="tier-note">Localized change, low risk, hours of work.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>#</th><th>Feature</th><th>Why it matters</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr><td class="id">S1</td><td>Input validation on amounts (numeric, non-negative, non-empty)</td><td><code>double.Parse</code> throws on bad input; negative deposits corrupt balances</td><td>Deposit / Withdraw / Transact forms</td></tr>
+          <tr><td class="id">S2</td><td>Overdraft check (reject amount &gt; balance)</td><td>A bank must never allow silent negative balances</td><td><code>WithDrawMoneyCus</code>, <code>TransactMoneyCus</code></td></tr>
+          <tr><td class="id">S3</td><td>Logout / switch-user without restarting</td><td>Basic session hygiene</td><td>Admin / Customer windows</td></tr>
+          <tr><td class="id">S4</td><td>Confirm dialogs on delete / transfer</td><td>Prevent accidental irreversible actions</td><td>Admin delete, transfer</td></tr>
+          <tr><td class="id">S5</td><td>Consistent date/time stamping</td><td>History dates are concatenated oddly (<code>date + field4</code>)</td><td><code>CustomerDL</code> read methods</td></tr>
+          <tr><td class="id">S6</td><td><code>.gitignore</code>; stop committing <code>bin/obj/.vs</code></td><td>Repo hygiene (binaries were previously committed)</td><td>repo root</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="tier-head"><span class="sev-pill sev-medium">Medium</span></div>
+    <p class="tier-note">Cross-cutting change or a new subsystem, days of work.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>#</th><th>Feature</th><th>Why it matters</th></tr></thead>
+        <tbody>
+          <tr><td class="id">M1</td><td>Password hashing + salt (PBKDF2)</td><td>Passwords are stored/compared in plaintext</td></tr>
+          <tr><td class="id">M2</td><td>Proper auth model — remove hardcoded <code>Admin/1234</code>; role field on account</td><td>Backdoor is a critical auth flaw</td></tr>
+          <tr><td class="id">M3</td><td>Registration flow with unique account-number generation</td><td>Account numbers are user-typed → collisions</td></tr>
+          <tr><td class="id">M4</td><td>Atomic, corruption-safe persistence (temp-then-rename; escape commas)</td><td>Comma-counting parser breaks on any comma; partial writes corrupt files</td></tr>
+          <tr><td class="id">M5</td><td>Transaction integrity for transfers (debit + credit as one unit)</td><td>Transfers record a line but don't reliably update both balances</td></tr>
+          <tr><td class="id">M6</td><td>Automated test suite (unit tests on DL logic)</td><td>Zero tests; banking logic is exactly what must be tested</td></tr>
+          <tr><td class="id">M7</td><td>Audit log / immutable ledger</td><td>Balances are recomputed, not authoritative; no tamper trail</td></tr>
+          <tr><td class="id">M8</td><td>Statement / receipt export (PDF / CSV)</td><td>Standard for account systems</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="tier-head"><span class="sev-pill sev-complex">Complex</span></div>
+    <p class="tier-note">Architectural change, weeks of work.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>#</th><th>Feature</th><th>Why it matters</th></tr></thead>
+        <tbody>
+          <tr><td class="id">C1</td><td>Real database with ACID transactions (SQLite/SQL Server + EF) replacing flat files</td><td>Flat files can't give atomicity, concurrency, or integrity</td></tr>
+          <tr><td class="id">C2</td><td>Multi-user / concurrency support</td><td>Today it's single-process, single-user; real banking is concurrent</td></tr>
+          <tr><td class="id">C3</td><td>Interest, fees, account-type rules, scheduled/recurring transactions</td><td>Core banking domain logic entirely absent</td></tr>
+          <tr><td class="id">C4</td><td>Regulatory: KYC, transaction limits, encryption at rest, PII protection</td><td>Legal baseline for financial data</td></tr>
+          <tr><td class="id">C5</td><td>Client–server / API split (desktop client → backend service)</td><td>Enables real deployment, central data, auth</td></tr>
+          <tr><td class="id">C6</td><td>Role/permission system beyond binary admin/customer</td><td>Tellers, auditors, managers, etc.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 4. CODE SMELLS ============ -->
+  <section id="smells">
+    <div class="sec-head">
+      <span class="kicker">Section 04</span>
+      <h2>Critical code smells</h2>
+    </div>
+    <p class="lead">Full catalog first, then the <strong>five most critical</strong> with concrete C# fixes.</p>
+
+    <h3>All smells observed</h3>
+    <ul class="catalog">
+      <li>Plaintext passwords</li>
+      <li>Hardcoded admin backdoor</li>
+      <li>Duplicated <code>parse_data</code> in 3 classes</li>
+      <li>Fragile comma-counting CSV parser</li>
+      <li>Misleading class names (<code>Admin</code>=account, <code>Customer</code>=transaction)</li>
+      <li>Balance recomputed with side-effects</li>
+      <li>Field-count mismatch bug in <code>storeCustomer</code></li>
+      <li>Static mutable global state everywhere</li>
+      <li>No input validation; <code>double.Parse</code> on raw input</li>
+      <li>File handles not wrapped in <code>using</code> (leak on exception)</li>
+      <li>Dead files (<code>practice.cs</code>, <code>New.cs</code>, <code>UserControl1.cs</code>) &amp; commented-out blocks</li>
+      <li><code>storeAllDepositHistory</code> empty stub</li>
+      <li>Repeated magic file-path strings</li>
+    </ul>
+
+    <h3 style="margin-top:38px;">The 5 most critical</h3>
+
+    <!-- Smell 1 -->
+    <div class="smell">
+      <div class="smell-head"><span class="smell-num">1</span><h3>Plaintext password storage &amp; comparison</h3></div>
+      <p class="whereline"><code>MUserDL.cs:33-38</code> · <code>AdminDL</code> (customers.txt field 3) · <code>Users.txt</code></p>
+      <p class="smelllabel">Smell</p>
+      <p>Credentials are written to disk and compared as raw strings. Anyone opening <code>Users.txt</code> / <code>customers.txt</code> sees every password.</p>
+      <pre class="code"><span class="cmt">// current</span>
+if (storedUser.UserName == user.UserName &amp;&amp; storedUser.Password == user.Password)</pre>
+      <p class="fixlabel">Fix — store only a salted hash; compare hashes</p>
+      <pre class="code">public static class PasswordHasher
+{
+    public static string Hash(string password)
+    {
+        byte[] salt = new byte[16];
+        using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(salt);
+        using (var pbkdf2 = new Rfc2898DeriveBytes(
+                   password, salt, 100_000, HashAlgorithmName.SHA256))
+        {
+            byte[] hash = pbkdf2.GetBytes(32);
+            return $"{Convert.ToBase64String(salt)}:{Convert.ToBase64String(hash)}";
+        }
+    }
+
+    public static bool Verify(string password, string stored)
+    {
+        var parts = stored.Split(':');
+        byte[] salt = Convert.FromBase64String(parts[0]);
+        byte[] expected = Convert.FromBase64String(parts[1]);
+        using (var pbkdf2 = new Rfc2898DeriveBytes(
+                   password, salt, 100_000, HashAlgorithmName.SHA256))
+            return CryptographicOperations.FixedTimeEquals(pbkdf2.GetBytes(32), expected);
+    }
+}
+<span class="cmt">// checkuser: ... &amp;&amp; PasswordHasher.Verify(user.Password, storedUser.Password)</span></pre>
+    </div>
+
+    <!-- Smell 2 -->
+    <div class="smell">
+      <div class="smell-head"><span class="smell-num">2</span><h3>Hardcoded admin backdoor</h3></div>
+      <p class="whereline"><code>MUserDL.cs:29-31</code> and <code>isAdmin</code> (<code>MUserDL.cs:43</code>)</p>
+      <p class="smelllabel">Smell</p>
+      <p><code>Admin</code>/<code>admin</code> + <code>1234</code> always authenticates as admin, independent of stored data; role is decided by string-matching the username.</p>
+      <pre class="code">if ((user.UserName == "Admin" || user.UserName == "admin") &amp;&amp; user.Password == "1234")
+    return user;</pre>
+      <p class="fixlabel">Fix — make role a real attribute; remove the literal</p>
+      <pre class="code"><span class="cmt">// add to the account model:  public string Role { get; set; }   // "Admin" | "Customer"</span>
+public static MUser CheckUser(MUser input)
+{
+    return UsersList.FirstOrDefault(u =>
+        u.UserName == input.UserName &amp;&amp; PasswordHasher.Verify(input.Password, u.Password));
+}
+public static bool IsAdmin(Account a) =&gt; a.Role == "Admin";
+<span class="cmt">// Seed the first admin via provisioning / first-run setup — never a compiled-in credential.</span></pre>
+    </div>
+
+    <!-- Smell 3 -->
+    <div class="smell">
+      <div class="smell-head"><span class="smell-num">3</span><h3>Fragile CSV parser, duplicated 4× across classes</h3></div>
+      <p class="whereline">identical <code>parse_data</code> in <code>MUserDL.cs:52</code>, <code>AdminDL.cs:38</code>, <code>CustomerDL.cs:171</code></p>
+      <p class="smelllabel">Smell</p>
+      <p>Records are split by <em>counting commas</em>. Any comma inside a name/city/feedback shifts every field; empty fields silently vanish; the logic is copy-pasted three times (DRY violation).</p>
+      <p class="fixlabel">Fix — one serialization helper with proper escaping (or a CSV library)</p>
+      <pre class="code">public static class Csv
+{
+    public static string Join(params string[] fields) =&gt;
+        string.Join(",", fields.Select(Escape));
+
+    public static string[] Split(string line)
+    {
+        var result = new List&lt;string&gt;(); var sb = new StringBuilder(); bool q = false;
+        for (int i = 0; i &lt; line.Length; i++)
+        {
+            char c = line[i];
+            if (q) { if (c == '"' &amp;&amp; i + 1 &lt; line.Length &amp;&amp; line[i+1]=='"') { sb.Append('"'); i++; }
+                     else if (c == '"') q = false; else sb.Append(c); }
+            else { if (c == '"') q = true;
+                   else if (c == ',') { result.Add(sb.ToString()); sb.Clear(); }
+                   else sb.Append(c); }
+        }
+        result.Add(sb.ToString());
+        return result.ToArray();
+    }
+
+    private static string Escape(string f) =&gt;
+        f.Contains(",") || f.Contains("\"") ? $"\"{f.Replace("\"", "\"\"")}\"" : f;
+}</pre>
+    </div>
+
+    <!-- Smell 4 -->
+    <div class="smell">
+      <div class="smell-head"><span class="smell-num">4</span><h3>Balance recomputed with hidden side-effects</h3></div>
+      <p class="whereline"><code>CustomerDL.cs:188-259</code> (<code>calculateDepositMoney</code> etc.)</p>
+      <p class="smelllabel">Smell</p>
+      <p>Each <code>calculate*</code> method <strong>mutates <code>AdminDL.Current.TotalMoney</code></strong> while summing history. Call any of them twice and the balance double-counts. Balance is derived, non-idempotent, and order-dependent.</p>
+      <pre class="code">foreach (Customer C in depositList)
+    if (AdminDL.Current.UserName == C.UserName)
+    {
+        total += C.DepositMoney;
+        AdminDL.Current.TotalMoney += C.DepositMoney; <span class="cmt">// side-effect on shared global</span>
+    }</pre>
+      <p class="fixlabel">Fix — make calculators pure; derive balance once from the ledger</p>
+      <pre class="code">public static double SumDeposits(string user) =&gt;
+    depositList.Where(c =&gt; c.UserName == user).Sum(c =&gt; c.DepositMoney);
+public static double SumWithdrawals(string user) =&gt;
+    withDrawList.Where(c =&gt; c.UserName == user).Sum(c =&gt; c.WithDrawMoney);
+<span class="cmt">// ... transfers out / received in likewise</span>
+
+public static double Balance(string user) =&gt;
+    SumDeposits(user) + SumReceived(user) - SumWithdrawals(user) - SumTransfersOut(user);
+<span class="cmt">// TotalMoney is never mutated as a side-effect; UI reads Balance(user) on demand.</span></pre>
+    </div>
+
+    <!-- Smell 5 -->
+    <div class="smell">
+      <div class="smell-head"><span class="smell-num">5</span><h3>Field-count mismatch bug in <code>storeCustomer</code></h3></div>
+      <p class="whereline"><code>AdminDL.cs</code> — <code>storeCustomer</code> vs <code>storeAllCustomers</code> vs <code>read_data</code></p>
+      <p class="smelllabel">Smell — a real data-corruption bug</p>
+      <p><code>storeCustomer</code> writes <code>IntialDeposit</code> <strong>twice</strong> (an extra column), but <code>storeAllCustomers</code> and <code>read_data</code> expect 9 fields. A record appended via <code>storeCustomer</code> is misaligned when re-read → wrong balances / parse errors.</p>
+      <pre class="code"><span class="cmt">// storeCustomer (buggy):  ... + A.IntialDeposit + "," + A.IntialDeposit + "," + A.TotalMoney</span>
+<span class="cmt">// storeAllCustomers:      ... + A.IntialDeposit + "," + A.TotalMoney</span></pre>
+      <p class="fixlabel">Fix — one serializer used by both write paths</p>
+      <pre class="code">private static string Serialize(Admin a) =&gt; Csv.Join(
+    a.Name, a.UserName, a.Password, a.AccountType, a.City,
+    a.PhoneNumber, a.AccountNumber.ToString(), a.IntialDeposit.ToString(), a.TotalMoney.ToString());
+
+public static void StoreCustomer(Admin a, string path)   <span class="cmt">// append</span>
+{ using (var f = new StreamWriter(path, append: true)) f.WriteLine(Serialize(a)); }
+
+public static void StoreAllCustomers(string path)        <span class="cmt">// rewrite</span>
+{ using (var f = new StreamWriter(path, append: false))
+      foreach (var a in CustomersList) f.WriteLine(Serialize(a)); }</pre>
+      <p style="font-size:.9rem;color:var(--muted);margin:0;">Bonus: wrapping the writer in <code>using</code> also fixes the unclosed-handle-on-exception smell.</p>
+    </div>
+  </section>
+
+  <!-- ============ 5. SUMMARY ============ -->
+  <section id="summary">
+    <div class="sec-head">
+      <span class="kicker">Section 05</span>
+      <h2>Summary</h2>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Dimension</th><th>Verdict</th></tr></thead>
+        <tbody>
+          <tr><td>Purpose achieved</td><td><strong>Yes</strong> — demonstrates layered WinForms + OOP for a student project</td></tr>
+          <tr><td>Production-ready</td><td><strong>No</strong> — flat-file storage, plaintext creds, backdoor, no atomicity, no tests</td></tr>
+          <tr><td>Biggest structural gap</td><td>No database / no transactional integrity (C1)</td></tr>
+          <tr><td>Biggest safety gap</td><td>Plaintext passwords + hardcoded admin backdoor (#1, #2)</td></tr>
+          <tr><td>Highest-value quick wins</td><td>Input validation + overdraft checks (S1, S2); password hashing (M1/#1)</td></tr>
+          <tr><td>Root cause of several bugs</td><td>Duplicated ad-hoc serialization → fix once with a shared CSV helper (#3, #5)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <p>The five critical smells are not independent: <strong>#3 and #5 share one fix</strong> (a single CSV serializer), and <strong>#1 and #2 share one fix</strong> (a real auth/role model). Two well-scoped refactors therefore neutralize four of the five.</p>
+    </div>
+  </section>
+
+</div>
