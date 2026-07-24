@@ -1,6 +1,5 @@
 # ---- Visual Studio / .NET Framework ----
 # Build output
-[Bb]in/
 [Oo]bj/
 [Dd]ebug/
 [Rr]elease/
