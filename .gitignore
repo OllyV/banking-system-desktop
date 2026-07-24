@@ -1,10 +1,8 @@
 # ---- Visual Studio / .NET Framework ----
-# Build output.
-# NOTE: bin/ is intentionally tracked because the app reads/writes its data
-# files (Users.txt, customers.txt, *History.txt) from bin\Debug at runtime.
-# The compiled binaries (*.exe/*.dll/*.pdb below) are still ignored, so only
-# the data files under bin/ get committed.
+# Build output
 [Oo]bj/
+[Dd]ebug/
+[Rr]elease/
 x64/
 x86/
 build/
