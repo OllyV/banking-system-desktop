@@ -289,6 +289,11 @@
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
 </style>
 
+ <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@9/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true});
+ </script>
+
 <header class="doc">
   <div class="wrap">
     <p class="eyebrow">Reverse-Engineering Report</p>
@@ -339,10 +344,6 @@
           <tr><td class="id">6</td><td><strong>Quality &amp; gap analysis.</strong> Compared recovered design against best practice for banking/CRUD desktop apps → missing features + code smells.</td><td>manual review</td></tr>
         </tbody>
       </table>
-    </div>
-
-    <div class="callout">
-      <p><strong>Why not the skill's default output?</strong> The <code>reverse-engineer</code> skill is Step 2 of a StackShift migration pipeline that needs a prior <code>.stackshift-state.json</code> and emits 11 files aimed at re-implementation. I reused its <em>analysis lenses</em> but produced the deliverable you asked for: one report with diagrams, a categorized feature gap, and the five most critical smells with fixes.</p>
     </div>
 
     <h3>Scope &amp; confidence</h3>
