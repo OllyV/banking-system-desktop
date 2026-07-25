@@ -25,19 +25,48 @@ namespace BMS_WinForm.DL
         }
         static public MUser checkuser(MUser user)
         {
+            // NOTE: hardcoded backdoor kept as-is; removing it is a separate change (M2).
             if ((user.UserName == "Admin" || user.UserName == "admin") && user.Password == "1234")
             {
                 return user;
             }
             foreach (MUser storedUser in UsersList)
             {
-                if (storedUser.UserName == user.UserName && storedUser.Password == user.Password)
+                // user.Password is the plaintext just entered; storedUser.Password is the stored hash.
+                if (storedUser.UserName == user.UserName && PasswordHasher.Verify(user.Password, storedUser.Password))
                 {
                     return storedUser;
                 }
 
             }
             return null;
+        }
+
+        // One-time upgrade of any plaintext passwords in memory to salted PBKDF2 hashes,
+        // then persist. Idempotent: records already hashed are left untouched (IsHashed guard).
+        public static void UpgradePlaintextPasswords()
+        {
+            bool usersChanged = false;
+            foreach (MUser u in UsersList)
+            {
+                if (!PasswordHasher.IsHashed(u.Password))
+                {
+                    u.Password = PasswordHasher.Hash(u.Password);
+                    usersChanged = true;
+                }
+            }
+            if (usersChanged) storeAllIds("Users.txt");
+
+            bool customersChanged = false;
+            foreach (Admin a in AdminDL.CustomersList)
+            {
+                if (!PasswordHasher.IsHashed(a.Password))
+                {
+                    a.Password = PasswordHasher.Hash(a.Password);
+                    customersChanged = true;
+                }
+            }
+            if (customersChanged) AdminDL.storeAllCustomers("customers.txt");
         }
         static public bool isAdmin(MUser user)
         {
@@ -99,7 +128,9 @@ namespace BMS_WinForm.DL
         {
             for (int i = 0; i < usersList.Count; i++)
             {
-                if (userName ==usersList[i].UserName && Password==UsersList[i].Password)
+                // Match on username only — the stored value is now a hash, and the two
+                // data files hold independently-salted hashes for the same user.
+                if (userName == usersList[i].UserName)
                 {
                     usersList.RemoveAt(i);
                 }
@@ -110,7 +141,9 @@ namespace BMS_WinForm.DL
         {
             foreach (var U in usersList)
             {
-                if (namePrevious ==U.UserName && passwordPrevious==U.Password)
+                // Identify the record by username; passwordUpdate is already the stored value
+                // to keep (an existing hash) or a freshly-computed hash.
+                if (namePrevious == U.UserName)
                 {
                     U.UserName = nameUpdate;
                     U.Password = passwordUpdate;

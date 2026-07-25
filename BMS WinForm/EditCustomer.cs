@@ -26,7 +26,8 @@ namespace BMS_WinForm
         {
             txtName.Text = previous.Name;
             txtUserName.Text = previous.UserName;
-            txtPassword.Text = previous.Password;
+            // Never echo the stored password (now a hash). Blank means "keep current password".
+            txtPassword.Text = "";
             cmbAccountType.Text = previous.AccountType;
             cmbCity.Text = previous.City;
             txtPhoneNumber.Text = previous.PhoneNumber;
@@ -51,9 +52,13 @@ namespace BMS_WinForm
                     throw new Exception("Account Number Should be of 6 Character");
                 }
                  double totalMoney = double.Parse(txtTotalMoney.Text);
-                Admin update = new Admin(txtName.Text, txtUserName.Text, txtPassword.Text, cmbAccountType.Text,cmbCity.Text, txtPhoneNumber.Text, accountNumber, previous.IntialDeposit, totalMoney);
+                // Blank password box = keep the existing hash; otherwise hash the new password.
+                string passwordHash = string.IsNullOrEmpty(txtPassword.Text)
+                    ? previous.Password
+                    : PasswordHasher.Hash(txtPassword.Text);
+                Admin update = new Admin(txtName.Text, txtUserName.Text, passwordHash, cmbAccountType.Text,cmbCity.Text, txtPhoneNumber.Text, accountNumber, previous.IntialDeposit, totalMoney);
                 AdminDL.editCustomerData(previous, update);
-                MUserDL.editCustomerData(previous.UserName, previous.Password,txtUserName.Text, txtPassword.Text);
+                MUserDL.editCustomerData(previous.UserName, previous.Password,txtUserName.Text, passwordHash);
                 MUserDL.storeAllIds("Users.txt");
                 this.Close();
             }

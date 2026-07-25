@@ -25,7 +25,7 @@ namespace BMS_WinForm
         {
             lblName.Text = result.Name;
             lblUserName.Text = result.UserName;
-            lblPassword.Text = result.Password;
+            lblPassword.Text = "********";   // never display the stored credential
             lblCity.Text = result.City;
             lblPhoneNumber.Text = result.PhoneNumber;
             lblAccountType.Text = result.AccountType;

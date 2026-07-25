@@ -85,8 +85,10 @@ namespace BMS_WinForm
                     throw new Exception("Deposit Money Should be More than 2000 or More");
                 }
                 double totalMoney = double.Parse(txtIntialDeposit.Text);
-                Admin A = new Admin(name, userName, password, accountType, city, phoneNumber, accountNumber, intialDeposit, totalMoney);
-                MUser U = new MUser(userName, password);
+                // Hash the entered password once; store the SAME hash in both files.
+                string passwordHash = PasswordHasher.Hash(password);
+                Admin A = new Admin(name, userName, passwordHash, accountType, city, phoneNumber, accountNumber, intialDeposit, totalMoney);
+                MUser U = new MUser(userName, passwordHash);
                 AdminDL.addCustomerToList(A);
                 AdminDL.storeCustomer(A, customersPath);
                 MUserDL.adduserstoList(U);
